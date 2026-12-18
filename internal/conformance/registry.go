@@ -194,7 +194,8 @@ func (e *Env) revokeParty(ctx context.Context, name string) error {
 // gateway health, admin bootstrap (login → create party → issue
 // enrollment token), then enrollment, rotation, JWKS, identities,
 // approvals, listings, the free-listing payment reaching PAID,
-// webhooks, and the result callback.
+// webhooks, the async and sync mode-aware invokes, and the result
+// callback.
 var QCChainNames = []string{
 	"health",
 	"bootstrap",
@@ -206,6 +207,8 @@ var QCChainNames = []string{
 	"listings",
 	"payment-paid",
 	"webhooks",
+	"invoke-async",
+	"invoke-sync",
 	"result-callback",
 }
 
@@ -242,6 +245,8 @@ func positiveCases() []Case {
 		{Name: "listings", Kind: KindPositive, Run: runListings},
 		{Name: "payment-paid", Kind: KindPositive, Run: runPaymentPaid},
 		{Name: "webhooks", Kind: KindPositive, Run: runWebhooks},
+		{Name: "invoke-async", Kind: KindPositive, Run: runInvokeAsync},
+		{Name: "invoke-sync", Kind: KindPositive, Run: runInvokeSync},
 		{Name: "result-callback", Kind: KindPositive, Run: runResultCallback},
 	}
 }
