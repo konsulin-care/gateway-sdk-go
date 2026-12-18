@@ -22,6 +22,7 @@ func TestGoldenDeliveryServiceAndListingID(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "svc-golden", got.Service)
 	assert.Equal(t, "lst-golden", got.ListingID)
+	assert.Equal(t, "async", got.Mode)
 }
 
 // TestMiddlewareExposesServiceAndListingID asserts ClaimsFromContext

@@ -49,6 +49,9 @@ type Claims struct {
 	// BodySHA256 is the base64url (unpadded) SHA-256 claim value over the
 	// exact body bytes on delivery/event tokens; empty on other kinds.
 	BodySHA256 string
+	// Mode is the delivery mode claim on delivery tokens (sync or async);
+	// empty when absent.
+	Mode string
 	// IssuedAt is the iat claim as a time (second precision).
 	IssuedAt time.Time
 	// ExpiresAt is the exp claim as a time (second precision).
@@ -158,6 +161,7 @@ func (c rawClaims) claims(typ string) Claims {
 	service, _ := c.str("service")
 	listingID, _ := c.str("listing_id")
 	bodySHA, _ := c.str("body_sha256")
+	mode, _ := c.str("mode")
 	aud, _ := c.audiences("aud")
 	iat, _ := c.seconds("iat")
 	exp, _ := c.seconds("exp")
@@ -175,6 +179,7 @@ func (c rawClaims) claims(typ string) Claims {
 		Service:    service,
 		ListingID:  listingID,
 		BodySHA256: bodySHA,
+		Mode:       mode,
 		IssuedAt:   iat,
 		ExpiresAt:  exp,
 	}

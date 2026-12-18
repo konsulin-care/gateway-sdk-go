@@ -70,6 +70,9 @@ func (v *Verifier) Verify(ctx context.Context, token, typ string, body []byte) (
 	if err := requireKindClaims(raw, kind); err != nil {
 		return Claims{}, err
 	}
+	if err := checkMode(raw, typ); err != nil {
+		return Claims{}, err
+	}
 	if err := checkIssuer(raw); err != nil {
 		return Claims{}, err
 	}
