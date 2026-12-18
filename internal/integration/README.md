@@ -29,11 +29,13 @@ packages, and `gatewaytest`.
   middleware, `webhook_id` duplicate rejection, payment-required and
   service-receipt `ks-event+jwt` acceptance
 - `routes_test.go` — `TestRouteTableRowsThroughTypedFunctions` (phase 3):
-  one typed invoker per `wire.RouteTable()` row (19 invokers keyed
-  `package/Method`), asserting the recorded verb/path, an
-  `Idempotency-Key` on every flagged row and none elsewhere, no
-  `Authorization` on public rows, and a `ks-party+jwt` bearer on party
-  rows (`requireKSPartyBearer`, `pathID`, `routeFixture`)
+  one typed invoker per `wire.RouteTable()` row (22 invokers keyed
+  `package/Method`, including the owner listing routes `listings/ListMine`,
+  `listings/Get`, `listings/Update` and the mode-aware `webhooks/Invoke`),
+  asserting the recorded verb/path, an `Idempotency-Key` on every flagged
+  row and none elsewhere, no `Authorization` on public rows, and a
+  `ks-party+jwt` bearer on party rows (`requireKSPartyBearer`, `pathID`,
+  `routeFixture`)
 - `readme_test.go` — `TestReadmeRecipesMatchPublicAPI` (SDK-README-001):
   extracts the five tagged Go recipe blocks from the root `README.md`
   (enrollment, signed-calls, callback, exchange, pepper) and asserts each

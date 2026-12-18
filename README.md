@@ -8,12 +8,16 @@ runtime, MIT licensed — `go get github.com/konsulin-care/gateway-sdk-go`.
 
 ## Status
 
-**v0.1.0 released** — the packages, docs and tooling are in place and the
-recipes below run offline. **v0.1.1 in progress** — the additive ADDENDUM
-backend-adoption items (`SDKP-001`…`SDKP-009`), shipping as SDK `v0.1.1`
-paired with gateway `v0.1.2`. Requirement-by-requirement status lives in
-the PRD [PROPOSAL.md](PROPOSAL.md), the addendum
-[ADDENDUM.md](ADDENDUM.md), and the phase tasks under
+**v0.2.0 released** — the listing-management contract (explicit listing
+`mode`, the six-field pointer-only `UpdateListingRequest`, owner listing routes
+`Get`/`ListMine`/`Update`, mode-aware `webhooks.Invoke` with async 202 / sync
+200 branches, deprecated `Sync`, and delivery-token `mode` claim validation)
+ships as SDK `v0.2.0` paired with gateway `v0.2.0` and conformance runner
+`v0.2.0`; the golden mirror is refreshed for the v0.2.0 contract. The
+packages, docs and tooling are in place and the recipes below run offline.
+Requirement-by-requirement status lives in the PRD
+[PROPOSAL.md](PROPOSAL.md), the addendum [ADDENDUM.md](ADDENDUM.md), the
+version matrix [COMPATIBILITY.md](COMPATIBILITY.md), and the phase tasks under
 [docs/tasks/](docs/tasks/).
 
 ## Recipes (SDK-README-001)
