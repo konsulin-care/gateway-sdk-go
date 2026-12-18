@@ -215,7 +215,8 @@ var QCChainNames = []string{
 // NegativeNames is the SDK-CONF-002 negative case list in registry
 // order: wrong signing key, replayed enrollment token, wrong typ,
 // body_sha256 mismatch, expired token, unknown kid after one refetch,
-// idempotency replay (byte-identical response), missing capability
+// idempotency replay (byte-identical response), mode mismatch (the
+// deprecated Sync alias denied on the async listing), missing capability
 // (capability_denied) after the webhook:invoke revoke, and revoked
 // party after the admin party revoke. The three terminal cases run
 // last in that order: the replay still needs the granted capability,
@@ -228,6 +229,7 @@ var NegativeNames = []string{
 	"expired-token",
 	"unknown-kid",
 	"idempotency-replay",
+	"mode-mismatch",
 	"capability-denied",
 	"revoked-party",
 }
@@ -253,7 +255,8 @@ func positiveCases() []Case {
 
 // negativeCases builds the ordered SDK-CONF-002 deny cases: every
 // NegativeNames entry paired with its run function, ending in the
-// idempotency replay and the two admin-revoke observations.
+// idempotency replay, the mode-mismatch observation, and the two
+// admin-revoke observations.
 func negativeCases() []Case {
 	return []Case{
 		{Name: "wrong-signing-key", Kind: KindNegative, Run: negativeWrongSigningKey},
@@ -263,6 +266,7 @@ func negativeCases() []Case {
 		{Name: "expired-token", Kind: KindNegative, Run: negativeExpiredToken},
 		{Name: "unknown-kid", Kind: KindNegative, Run: negativeUnknownKid},
 		{Name: "idempotency-replay", Kind: KindNegative, Run: negativeIdempotencyReplay},
+		{Name: "mode-mismatch", Kind: KindNegative, Run: negativeModeMismatch},
 		{Name: "capability-denied", Kind: KindNegative, Run: negativeCapabilityDenied},
 		{Name: "revoked-party", Kind: KindNegative, Run: negativeRevokedParty},
 	}
