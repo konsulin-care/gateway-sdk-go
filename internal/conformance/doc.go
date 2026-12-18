@@ -3,8 +3,9 @@
 // health, admin bootstrap (login, create party, issue the enrollment
 // token — no capability grants), then enrollment, which registers the
 // party key and promotes the party to the konsulin tier over a fresh
-// admin login; rotation, JWKS, identities, approvals, listings,
-// payment, webhooks, and the result callback follow.
+// admin login; rotation, JWKS, identities, approvals, listings (an
+// async and a sync free webhook listing), payment, webhooks, and the
+// result callback follow.
 //
 // The negative cases follow in destructive-last order: wrong key,
 // replay, wrong typ, body_sha256 mismatch, expiry, unknown kid,

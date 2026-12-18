@@ -69,13 +69,22 @@ type Env struct {
 	// replacement, and the signed party routes sign with it. Bootstrap
 	// leaves it unset.
 	Priv ed25519.PrivateKey
-	// ListingID is the free listing the listings case creates and the
-	// payment-paid case purchases. Empty until the listings step runs.
+	// ListingID is the async free listing the listings case creates
+	// and the payment-paid case purchases. Empty until the listings
+	// step runs.
 	ListingID string
-	// ListingService is the created listing's service name — the
+	// ListingService is the async listing's service name — the
 	// marketplace title the webhooks step enqueues against. Empty
 	// until the listings step runs.
 	ListingService string
+	// SyncListingID is the sync free listing the listings case creates
+	// for synchronous webhook delivery. Empty until the listings step
+	// runs.
+	SyncListingID string
+	// SyncListingService is the sync listing's service name — the
+	// marketplace title synchronous webhook calls resolve against.
+	// Empty until the listings step runs.
+	SyncListingService string
 	// Callback is the plain-HTTP result receiver; the result-callback
 	// case passes only after at least one inbound delivery is recorded.
 	Callback *CallbackReceiver

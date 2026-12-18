@@ -336,30 +336,59 @@ func TestRunIdentitiesResolveSendsPhoneHashMarker(t *testing.T) {
 		"the resolve probe must carry the same email hash it registered")
 }
 
-// listingCreateBody decodes the body of the last recorded POST
-// /v1/listings request, failing the test when none was recorded.
-func listingCreateBody(t *testing.T, g *gatewaytest.Gateway) wire.CreateListingRequest {
+// listingCreateBodies decodes every recorded POST /v1/listings
+// request body in request order and fails the test when none was
+// recorded.
+func listingCreateBodies(t *testing.T, g *gatewaytest.Gateway) []wire.CreateListingRequest {
 	t.Helper()
-	recorded := g.Recorded()
-	for i := len(recorded) - 1; i >= 0; i-- {
-		rec := recorded[i]
+	var bodies []wire.CreateListingRequest
+	for _, rec := range g.Recorded() {
 		if rec.Method != http.MethodPost || rec.Path != "/v1/listings" {
 			continue
 		}
 		var body wire.CreateListingRequest
 		require.NoError(t, json.Unmarshal(rec.Body, &body), "decode the create-listing body")
-		return body
+		bodies = append(bodies, body)
 	}
-	require.FailNow(t, "listings recorded no POST /v1/listings request")
-	return wire.CreateListingRequest{}
+	require.NotEmpty(t, bodies, "listings recorded no POST /v1/listings request")
+	return bodies
+}
+
+// scriptListingCreates scripts one async and one sync create response
+// with distinct ids and a marketplace read carrying only the async
+// listing, so the test can observe which id each Env field threads.
+func scriptListingCreates(t *testing.T, g *gatewaytest.Gateway) (asyncID, syncID string) {
+	t.Helper()
+	asyncID = "01HZYASYNC000000000001"
+	syncID = "01HZYSYNC0000000000001"
+	asyncBody, err := json.Marshal(wire.CreateListingResponse{
+		ListingID: asyncID, State: "active", Mode: "async",
+		Billing: "gateway", Period: "monthly",
+	})
+	require.NoError(t, err)
+	syncBody, err := json.Marshal(wire.CreateListingResponse{
+		ListingID: syncID, State: "active", Mode: "sync",
+		Billing: "gateway", Period: "monthly",
+	})
+	require.NoError(t, err)
+	g.Script(http.MethodPost, "/v1/listings",
+		gatewaytest.ScriptStep{Status: http.StatusOK, Body: asyncBody},
+		gatewaytest.ScriptStep{Status: http.StatusOK, Body: syncBody})
+	listBody, err := json.Marshal(wire.GetListingsResponse{Listings: []wire.ListingRow{{
+		ListingID: asyncID, Name: conformanceListingName, Invocation: "webhook", Mode: "async",
+	}}})
+	require.NoError(t, err)
+	g.Script(http.MethodGet, "/v1/listings",
+		gatewaytest.ScriptStep{Status: http.StatusOK, Body: listBody})
+	return asyncID, syncID
 }
 
 // TestRunListingsCreatesWebhookListingAtCallbackURL asserts the
-// listings case creates the chain listing with invocation "webhook"
-// (the only mode /v1/webhooks resolution accepts) and endpoint_url
-// pointing at the runner's callback listener — Env.CallbackURL when
-// set, the receiver's loopback URL when empty — and threads the
-// created listing id and its service name into Env.
+// listings case creates an async and a sync free webhook listing at the
+// runner's callback listener — Env.CallbackURL when set, the receiver's
+// loopback URL when empty — sends each listing's Mode explicitly, and
+// threads the async listing id/service and the sync listing id/service
+// into Env.
 func TestRunListingsCreatesWebhookListingAtCallbackURL(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -373,17 +402,34 @@ func TestRunListingsCreatesWebhookListingAtCallbackURL(t *testing.T) {
 		require.NoError(t, err)
 		env := &Env{BaseURL: g.URL(), PartyID: "01HZYCONFORMANCEPARTY", Callback: receiver, Priv: priv}
 		env.CallbackURL = "https://runner.example.test/callbacks/result"
+		asyncID, syncID := scriptListingCreates(t, g)
 
 		require.NoError(t, runListings(ctx, env),
-			"runListings must pass when the marketplace read returns the created listing")
-		body := listingCreateBody(t, g)
-		assert.Equal(t, "webhook", body.Invocation,
-			"the create request must carry invocation webhook")
-		assert.Equal(t, "https://runner.example.test/callbacks/result", body.EndpointURL,
-			"endpoint_url must carry Env.CallbackURL")
-		require.NotEmpty(t, env.ListingID, "runListings must thread the created listing id")
-		assert.Equal(t, body.Name, env.ListingService,
-			"runListings must thread the created listing's service name")
+			"runListings must pass when the marketplace read returns the created async listing")
+		bodies := listingCreateBodies(t, g)
+		require.Len(t, bodies, 2, "runListings must create the async and sync listings")
+		byMode := make(map[string]wire.CreateListingRequest, len(bodies))
+		for _, body := range bodies {
+			byMode[body.Mode] = body
+		}
+		asyncBody, ok := byMode["async"]
+		require.True(t, ok, "the primary create must send mode async")
+		syncBody, ok := byMode["sync"]
+		require.True(t, ok, "the second create must send mode sync")
+		assert.Equal(t, "webhook", asyncBody.Invocation,
+			"the async create must carry invocation webhook")
+		assert.Equal(t, "webhook", syncBody.Invocation,
+			"the sync create must carry invocation webhook")
+		assert.Equal(t, "https://runner.example.test/callbacks/result", asyncBody.EndpointURL,
+			"the async endpoint_url must carry Env.CallbackURL")
+		assert.Equal(t, asyncBody.EndpointURL, syncBody.EndpointURL,
+			"the sync endpoint_url must point at the same callback URL")
+		assert.Equal(t, asyncID, env.ListingID, "runListings must thread the async listing id")
+		assert.Equal(t, asyncBody.Name, env.ListingService,
+			"runListings must thread the async listing's service name")
+		assert.Equal(t, syncID, env.SyncListingID, "runListings must thread the sync listing id")
+		assert.Equal(t, syncBody.Name, env.SyncListingService,
+			"runListings must thread the sync listing's service name")
 	})
 
 	t.Run("receiver fallback", func(t *testing.T) {
@@ -394,11 +440,38 @@ func TestRunListingsCreatesWebhookListingAtCallbackURL(t *testing.T) {
 		_, priv, err := ed25519.GenerateKey(rand.Reader)
 		require.NoError(t, err)
 		env := &Env{BaseURL: g.URL(), PartyID: "01HZYCONFORMANCEPARTY", Callback: receiver, Priv: priv}
+		_, _ = scriptListingCreates(t, g)
 
 		require.NoError(t, runListings(ctx, env),
-			"runListings must pass when the marketplace read returns the created listing")
-		body := listingCreateBody(t, g)
-		assert.Equal(t, receiver.URL(), body.EndpointURL,
-			"endpoint_url must fall back to the receiver loopback URL")
+			"runListings must pass when the marketplace read returns the created async listing")
+		bodies := listingCreateBodies(t, g)
+		require.Len(t, bodies, 2, "runListings must create the async and sync listings")
+		for _, body := range bodies {
+			assert.Equal(t, receiver.URL(), body.EndpointURL,
+				"endpoint_url must fall back to the receiver loopback URL")
+		}
 	})
+}
+
+// TestRunListingsFailsWhenMarketplaceOmitsAsyncListing asserts the
+// listings case still fails when the public marketplace read does not
+// contain the created async listing, even though the sync create may
+// succeed.
+func TestRunListingsFailsWhenMarketplaceOmitsAsyncListing(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	g := gatewaytest.NewGateway()
+	t.Cleanup(g.Close)
+	empty, err := json.Marshal(wire.GetListingsResponse{Listings: []wire.ListingRow{}})
+	require.NoError(t, err)
+	g.Script(http.MethodGet, "/v1/listings",
+		gatewaytest.ScriptStep{Status: http.StatusOK, Body: empty})
+	receiver := NewCallbackReceiver()
+	t.Cleanup(receiver.Close)
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	env := &Env{BaseURL: g.URL(), PartyID: "01HZYCONFORMANCEPARTY", Callback: receiver, Priv: priv}
+
+	require.Error(t, runListings(ctx, env),
+		"runListings must fail when the marketplace read omits the created async listing")
 }
