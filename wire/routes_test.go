@@ -11,7 +11,7 @@ import (
 	"github.com/konsulin-care/gateway-sdk-go/wire"
 )
 
-// wantRoutes is the normative §9.6 route table in table order: all 19
+// wantRoutes is the normative §9.6 route table in table order: all 22
 // party-facing rows with verb, path pattern, gateway auth class and
 // Idempotency-Key flag (SDK-API-001/002). Auth classes mirror the
 // Bruno auth tags (auth:public, auth:party, auth:ticket).
@@ -26,10 +26,13 @@ var wantRoutes = []wire.Route{
 	{Package: "approvals", Method: "Mint", Verb: http.MethodPost, Path: "/v1/approvals", Auth: wire.AuthParty, IdempotencyRequired: true},
 	{Package: "listings", Method: "Create", Verb: http.MethodPost, Path: "/v1/listings", Auth: wire.AuthParty, IdempotencyRequired: true},
 	{Package: "listings", Method: "List", Verb: http.MethodGet, Path: "/v1/listings", Auth: wire.AuthPublic},
+	{Package: "listings", Method: "ListMine", Verb: http.MethodGet, Path: "/v1/listings/mine", Auth: wire.AuthParty},
+	{Package: "listings", Method: "Get", Verb: http.MethodGet, Path: "/v1/listings/{id}", Auth: wire.AuthParty},
+	{Package: "listings", Method: "Update", Verb: http.MethodPatch, Path: "/v1/listings/{id}", Auth: wire.AuthParty, IdempotencyRequired: true},
 	{Package: "payments", Method: "Create", Verb: http.MethodPost, Path: "/v1/payments", Auth: wire.AuthParty, IdempotencyRequired: true},
 	{Package: "payments", Method: "Get", Verb: http.MethodGet, Path: "/v1/payments/{id}", Auth: wire.AuthParty},
 	{Package: "payments", Method: "AccessToken", Verb: http.MethodPost, Path: "/v1/payments/{id}/access-token", Auth: wire.AuthParty, IdempotencyRequired: true},
-	{Package: "webhooks", Method: "Enqueue", Verb: http.MethodPost, Path: "/v1/webhooks", Auth: wire.AuthParty, IdempotencyRequired: true},
+	{Package: "webhooks", Method: "Invoke", Verb: http.MethodPost, Path: "/v1/webhooks", Auth: wire.AuthParty, IdempotencyRequired: true},
 	{Package: "webhooks", Method: "Sync", Verb: http.MethodPost, Path: "/v1/webhooks/sync", Auth: wire.AuthParty, IdempotencyRequired: true},
 	{Package: "webhooks", Method: "Status", Verb: http.MethodGet, Path: "/v1/webhooks/{id}/status", Auth: wire.AuthParty},
 	{Package: "webhooks", Method: "Result", Verb: http.MethodPost, Path: "/v1/webhooks/{id}/result", Auth: wire.AuthTicket, IdempotencyRequired: true},
@@ -37,12 +40,12 @@ var wantRoutes = []wire.Route{
 	{Package: "gateway", Method: "Health", Verb: http.MethodGet, Path: "/health", Auth: wire.AuthPublic},
 }
 
-// TestRouteTableIsNormativeNineteenRows asserts RouteTable returns
-// exactly the 19 §9.6 rows in table order, each with its verb, path
+// TestRouteTableIsNormativeTwentyTwoRows asserts RouteTable returns
+// exactly the 22 §9.6 rows in table order, each with its verb, path
 // pattern, auth class and idempotency-required flag (SDK-API-001).
-func TestRouteTableIsNormativeNineteenRows(t *testing.T) {
+func TestRouteTableIsNormativeTwentyTwoRows(t *testing.T) {
 	got := wire.RouteTable()
-	require.Len(t, got, 19, "the §9.6 table has exactly 19 party-facing rows")
+	require.Len(t, got, 22, "the §9.6 table has exactly 22 party-facing rows")
 	assert.Equal(t, wantRoutes, got, "RouteTable() must equal the normative §9.6 rows")
 }
 
@@ -72,7 +75,7 @@ func TestRouteTableExcludesNonClientRoutes(t *testing.T) {
 // RouteTable() result.
 func TestRouteTableReturnsFreshSlice(t *testing.T) {
 	first := wire.RouteTable()
-	require.Len(t, first, 19)
+	require.Len(t, first, 22)
 
 	first[0].Verb = http.MethodDelete
 	first[0].Path = "/mutated"
@@ -81,10 +84,10 @@ func TestRouteTableReturnsFreshSlice(t *testing.T) {
 		Package: "admin", Method: "Login", Verb: http.MethodPost,
 		Path: "/v1/admin/auth/login", Auth: wire.AuthPublic,
 	})
-	require.Len(t, grown, 20, "the append must grow only the local copy")
+	require.Len(t, grown, 23, "the append must grow only the local copy")
 
 	second := wire.RouteTable()
 	assert.Equal(t, wantRoutes, second,
 		"mutating a RouteTable() result must not change later calls")
-	assert.Len(t, second, 19, "append to a RouteTable() result must not grow the table")
+	assert.Len(t, second, 22, "append to a RouteTable() result must not grow the table")
 }

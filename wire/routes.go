@@ -45,7 +45,7 @@ type Route struct {
 }
 
 // routeTable is the normative §9.6 route table in table order: the
-// complete outbound party-call surface, exactly the 19 party-facing
+// complete outbound party-call surface, exactly the 22 party-facing
 // rows. Admin routes (per §5, incl. the auth:public operator login),
 // GET /v1/webhooks/dlq (auth:admin, outside the /v1/admin prefix), the
 // auth:provider reference contracts (inbound to the party, covered by
@@ -62,10 +62,13 @@ var routeTable = []Route{
 	{Package: "approvals", Method: "Mint", Verb: http.MethodPost, Path: "/v1/approvals", Auth: AuthParty, IdempotencyRequired: true},
 	{Package: "listings", Method: "Create", Verb: http.MethodPost, Path: "/v1/listings", Auth: AuthParty, IdempotencyRequired: true},
 	{Package: "listings", Method: "List", Verb: http.MethodGet, Path: "/v1/listings", Auth: AuthPublic},
+	{Package: "listings", Method: "ListMine", Verb: http.MethodGet, Path: "/v1/listings/mine", Auth: AuthParty},
+	{Package: "listings", Method: "Get", Verb: http.MethodGet, Path: "/v1/listings/{id}", Auth: AuthParty},
+	{Package: "listings", Method: "Update", Verb: http.MethodPatch, Path: "/v1/listings/{id}", Auth: AuthParty, IdempotencyRequired: true},
 	{Package: "payments", Method: "Create", Verb: http.MethodPost, Path: "/v1/payments", Auth: AuthParty, IdempotencyRequired: true},
 	{Package: "payments", Method: "Get", Verb: http.MethodGet, Path: "/v1/payments/{id}", Auth: AuthParty},
 	{Package: "payments", Method: "AccessToken", Verb: http.MethodPost, Path: "/v1/payments/{id}/access-token", Auth: AuthParty, IdempotencyRequired: true},
-	{Package: "webhooks", Method: "Enqueue", Verb: http.MethodPost, Path: "/v1/webhooks", Auth: AuthParty, IdempotencyRequired: true},
+	{Package: "webhooks", Method: "Invoke", Verb: http.MethodPost, Path: "/v1/webhooks", Auth: AuthParty, IdempotencyRequired: true},
 	{Package: "webhooks", Method: "Sync", Verb: http.MethodPost, Path: "/v1/webhooks/sync", Auth: AuthParty, IdempotencyRequired: true},
 	{Package: "webhooks", Method: "Status", Verb: http.MethodGet, Path: "/v1/webhooks/{id}/status", Auth: AuthParty},
 	{Package: "webhooks", Method: "Result", Verb: http.MethodPost, Path: "/v1/webhooks/{id}/result", Auth: AuthTicket, IdempotencyRequired: true},
@@ -73,7 +76,7 @@ var routeTable = []Route{
 	{Package: "gateway", Method: "Health", Verb: http.MethodGet, Path: "/health", Auth: AuthPublic},
 }
 
-// RouteTable returns the normative §9.6 route table — the 19
+// RouteTable returns the normative §9.6 route table — the 22
 // party-facing rows in table order (SDK-API-001). Admin routes, the
 // operator DLQ view, and the auth:provider reference contracts are
 // excluded per the PRD coverage rule. The returned slice is a fresh
