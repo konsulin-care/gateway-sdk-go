@@ -83,11 +83,16 @@
     "endpoint_url": "https://gateway.example.com/health",
     "price": 0,
     "invocation": "webhook",
-    "price_scope": "user"
+    "price_scope": "user",
+    "mode": "async"
   },
   "CreateListingResponse": {
     "listing_id": "01HZY...",
-    "state": "active"
+    "state": "active",
+    "mode": "async",
+    "billing": "gateway",
+    "period": "monthly",
+    "quota": null
   },
   "ListingRow": {
     "listing_id": "01HZYLISTING1",
@@ -100,6 +105,10 @@
     "invocation": "commodity",
     "price_scope": "party",
     "metering": "gateway",
+    "mode": "async",
+    "billing": "gateway",
+    "period": "monthly",
+    "quota": 100,
     "provider_tier": "konsulin",
     "provider_org_name": "Konsulin Clinic"
   },
@@ -116,6 +125,10 @@
         "invocation": "commodity",
         "price_scope": "party",
         "metering": "gateway",
+        "mode": "async",
+        "billing": "gateway",
+        "period": "monthly",
+        "quota": 100,
         "provider_tier": "konsulin",
         "provider_org_name": "Konsulin Clinic"
       },
@@ -128,9 +141,91 @@
         "currency": "IDR",
         "invocation": "webhook",
         "price_scope": "user",
-        "metering": "provider"
+        "metering": "provider",
+        "mode": "sync",
+        "billing": "gateway",
+        "period": "monthly",
+        "quota": null
       }
     ]
+  },
+  "UpdateListingRequest": {
+    "description": "Updated detail",
+    "endpoint_url": "https://gateway.example.com/health",
+    "price": 0,
+    "mode": "sync",
+    "quota": 100,
+    "state": "paused"
+  },
+  "OwnerListing": {
+    "listing_id": "01HZYLISTING2",
+    "provider_party_id": "01HZXPROVIDER",
+    "name": "qc-webhook-acme-1",
+    "description": "Self-probe listing: invocation lands on the gateway's own /health",
+    "endpoint_url": "https://gateway.example.com/health",
+    "price": 0,
+    "currency": "IDR",
+    "state": "active",
+    "invocation": "webhook",
+    "price_scope": "user",
+    "metering": "provider",
+    "mode": "async",
+    "billing": "gateway",
+    "period": "monthly",
+    "quota": 100,
+    "pending_deliveries": 2
+  },
+  "GetMyListingsResponse": {
+    "listings": [
+      {
+        "listing_id": "01HZYLISTING2",
+        "provider_party_id": "01HZXPROVIDER",
+        "name": "qc-webhook-acme-1",
+        "description": "Self-probe listing: invocation lands on the gateway's own /health",
+        "endpoint_url": "https://gateway.example.com/health",
+        "price": 0,
+        "currency": "IDR",
+        "state": "active",
+        "invocation": "webhook",
+        "price_scope": "user",
+        "metering": "provider",
+        "mode": "async",
+        "billing": "gateway",
+        "period": "monthly",
+        "quota": 100,
+        "pending_deliveries": 2
+      },
+      {
+        "listing_id": "01HZYLISTING3",
+        "provider_party_id": "01HZXPROVIDER",
+        "name": "qc-commodity-nullables",
+        "price": 53200,
+        "currency": "IDR",
+        "state": "paused",
+        "invocation": "commodity",
+        "price_scope": "party",
+        "metering": "gateway",
+        "mode": "async",
+        "billing": null,
+        "period": null,
+        "quota": null,
+        "pending_deliveries": 0
+      }
+    ]
+  },
+  "UpdateListingResponse": {
+    "listing_id": "01HZYLISTING2",
+    "provider_party_id": "01HZXPROVIDER",
+    "name": "qc-webhook-acme-1",
+    "description": "Self-probe listing: invocation lands on the gateway's own /health",
+    "endpoint_url": "https://gateway.example.com/health",
+    "price": 0,
+    "currency": "IDR",
+    "state": "paused",
+    "invocation": "webhook",
+    "price_scope": "user",
+    "metering": "provider",
+    "mode": "sync"
   },
   "CreatePaymentRequest": {
     "listing_id": "{{listingId}}",
