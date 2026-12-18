@@ -42,6 +42,15 @@ func routeExamples() []exampleRow {
 		X:   "cGFydHkta2V5LXg0My1jaGFyYmFzZTY0dXJs",
 		Alg: "EdDSA", Use: "sig",
 	}}}
+	ownerListing := wire.OwnerListing{
+		ListingID: "01HZYLISTING000001", ProviderPartyID: "01HZXPROVIDER000001",
+		Name: "Curated pseudonymized research data", Description: "De-identified cohort extract",
+		EndpointURL: "https://clinician.example.com/api/research/access",
+		Price:       53200, Currency: "IDR", State: "active", Invocation: "commodity",
+		PriceScope: "party", Metering: "gateway", Mode: "async",
+		Billing: strPtr("gateway"), Period: strPtr("monthly"), Quota: int64Ptr(100),
+		PendingDeliveries: 2,
+	}
 	return []exampleRow{
 		{routeKey{http.MethodPost, "/v1/parties/{id}/enroll"}, http.StatusOK,
 			wire.EnrollPartyResponse{PartyID: "01HZYPARTY0000000000", Kid: "qc-party-kid-1"}},
@@ -65,15 +74,30 @@ func routeExamples() []exampleRow {
 				JTI:         "01HZYAPPROVALJTI000001", ExpiresAt: "2026-12-31T12:00:00Z",
 			}},
 		{routeKey{http.MethodPost, "/v1/listings"}, http.StatusOK,
-			wire.CreateListingResponse{ListingID: "01HZYLISTING000001", State: "active"}},
+			wire.CreateListingResponse{
+				ListingID: "01HZYLISTING000001", State: "active", Mode: "async",
+				Billing: "gateway", Period: "monthly", Quota: nil,
+			}},
 		{routeKey{http.MethodGet, "/v1/listings"}, http.StatusOK,
 			wire.GetListingsResponse{Listings: []wire.ListingRow{{
 				ListingID: "01HZYLISTING000001", ProviderPartyID: "01HZXPROVIDER000001",
 				Name: "Curated pseudonymized research data", Description: "De-identified cohort extract",
 				EndpointURL: "https://clinician.example.com/api/research/access",
 				Price:       53200, Currency: "IDR", Invocation: "commodity", PriceScope: "party",
-				Metering: "gateway", ProviderTier: "konsulin", ProviderOrgName: "Konsulin Clinic",
+				Metering: "gateway", Mode: "async", Billing: "gateway", Period: "monthly",
+				Quota: int64Ptr(100), ProviderTier: "konsulin", ProviderOrgName: "Konsulin Clinic",
 			}}}},
+		{routeKey{http.MethodGet, "/v1/listings/mine"}, http.StatusOK,
+			wire.GetMyListingsResponse{Listings: []wire.OwnerListing{ownerListing}}},
+		{routeKey{http.MethodGet, "/v1/listings/{id}"}, http.StatusOK, ownerListing},
+		{routeKey{http.MethodPatch, "/v1/listings/{id}"}, http.StatusOK,
+			wire.UpdateListingResponse{
+				ListingID: "01HZYLISTING000001", ProviderPartyID: "01HZXPROVIDER000001",
+				Name: "Curated pseudonymized research data", Description: "De-identified cohort extract",
+				EndpointURL: "https://clinician.example.com/api/research/access",
+				Price:       53200, Currency: "IDR", State: "paused", Invocation: "commodity",
+				PriceScope: "party", Metering: "gateway", Mode: "sync",
+			}},
 		{routeKey{http.MethodPost, "/v1/payments"}, http.StatusOK,
 			wire.CreatePaymentResponse{
 				PaymentID:        "01HZYPAYMENT000001",
@@ -152,6 +176,10 @@ func cannedRouteFor(key routeKey) (cannedRoute, bool) {
 // strPtr returns a pointer to s for the nullable wire fields in canned
 // examples.
 func strPtr(s string) *string { return &s }
+
+// int64Ptr returns a pointer to v for the nullable quota fields in canned
+// examples.
+func int64Ptr(v int64) *int64 { return &v }
 
 // matchRoute finds the route-table row matching an inbound verb and path:
 // "{id}" pattern segments match exactly one non-empty request segment and
