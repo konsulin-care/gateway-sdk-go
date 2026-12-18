@@ -6,6 +6,8 @@ semver v0.x (ADR-009) — minors may break, never silently: every break
 carries an entry here and a [COMPATIBILITY.md](COMPATIBILITY.md) update in
 the same PR.
 
+## [Unreleased]
+
 ## [v0.2.0]
 
 Listing-management release paired with gateway `v0.2.0` (breaking v0 minor:
@@ -33,10 +35,11 @@ see [COMPATIBILITY.md](COMPATIBILITY.md)).
 - `gatewaytest`, conformance, and docs — fakes for the expanded route table,
   new `invoke-async`/`invoke-sync` positive and `mode-mismatch` negative
   conformance cases, the idempotency replay probe moved to
-  `POST /v1/webhooks`, refreshed golden mirror, and the v0.2.0
-  compatibility/status documentation.
+  `POST /v1/webhooks` and requiring 202 with a non-empty `webhook_id` on the
+  first probe, refreshed golden mirror, and the v0.2.0 compatibility/status
+  documentation.
 
-## [Unreleased]
+## [v0.1.1] - 2026-11-09
 
 ### Added
 
@@ -156,6 +159,7 @@ maintainer step, never automated (SDK-CONF-003).
 - Repo — ADRs 001–012, phase task files, tested README recipes,
   CONTRIBUTING/SECURITY/CHANGELOG/COMPATIBILITY, and a CI DCO check.
 
-[Unreleased]: https://github.com/konsulin-care/gateway-sdk-go/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/konsulin-care/gateway-sdk-go/compare/v0.2.0...HEAD
 [v0.2.0]: https://github.com/konsulin-care/gateway-sdk-go/releases/tag/v0.2.0
+[v0.1.1]: https://github.com/konsulin-care/gateway-sdk-go/releases/tag/v0.1.1
 [v0.1.0]: https://github.com/konsulin-care/gateway-sdk-go/releases/tag/v0.1.0
