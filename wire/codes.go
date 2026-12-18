@@ -81,6 +81,7 @@ var codeCatalog = []CodeEntry{
 	{Code: "GW-PAY-005", Status: http.StatusNotFound, Disposition: DispositionFixRequest},
 	{Code: "GW-PAY-006", Status: http.StatusBadRequest, Disposition: DispositionFixRequest},
 	{Code: "GW-PAY-007", Status: http.StatusBadGateway, Disposition: DispositionRetry},
+	{Code: "GW-PAY-008", Status: http.StatusConflict, Disposition: DispositionFixRequest},
 	// GW-HOOK — Integration plane
 	{Code: "GW-HOOK-001", Status: http.StatusNotFound, Disposition: DispositionFixRequest},
 	{Code: "GW-HOOK-002", Status: http.StatusInternalServerError, Disposition: DispositionRetry},
@@ -91,6 +92,7 @@ var codeCatalog = []CodeEntry{
 	{Code: "GW-HOOK-007", Status: http.StatusUnauthorized, Disposition: DispositionReAuthenticate},
 	{Code: "GW-HOOK-008", Status: http.StatusUnprocessableEntity, Disposition: DispositionFixRequest},
 	{Code: "GW-HOOK-009", Status: http.StatusServiceUnavailable, Disposition: DispositionRetry},
+	{Code: "GW-HOOK-010", Status: http.StatusConflict, Disposition: DispositionFixRequest},
 	// GW-ADMIN — Operator plane
 	{Code: "GW-ADMIN-001", Status: http.StatusUnauthorized, Disposition: DispositionReAuthenticate},
 	{Code: "GW-ADMIN-002", Status: http.StatusBadRequest, Disposition: DispositionFixRequest},
