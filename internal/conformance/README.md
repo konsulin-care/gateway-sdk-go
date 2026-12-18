@@ -48,8 +48,9 @@ the runner host's `host.docker.internal` form of that port.
   `runInvokeSync` (200 sync branch, relayed 2xx upstream envelope)
 - `negative.go` — SDK-CONF-002 deny cases
 - `negative_idempotency.go` — idempotency replay moved to `POST /v1/webhooks`:
-  same key and body replay byte-identically, conflicting body denies 422
-  `GW-HOOK-008`, each probe minting a fresh party token/jti
+  the first probe must answer 202 `{webhook_id}` (non-empty id), same key and
+  body replay byte-identically, conflicting body denies 422 `GW-HOOK-008`,
+  each probe minting a fresh party token/jti
 - `negative_mode.go` — `mode-mismatch`: deprecated `Sync` at
   `POST /v1/webhooks/sync` against the async listing denies 409
   `GW-HOOK-010`

@@ -11,9 +11,10 @@ import (
 	"github.com/konsulin-care/gateway-sdk-go/wire"
 )
 
-// negativeIdempotencyReplay requires one key plus one body to replay
-// byte-identically at POST /v1/webhooks, and a conflicting body to deny
-// 422 GW-HOOK-008. Every probe mints a fresh party token through
+// negativeIdempotencyReplay requires the first POST /v1/webhooks probe
+// to answer 202 with a non-empty webhook_id, then one key plus one body
+// to replay byte-identically, and a conflicting body to deny 422
+// GW-HOOK-008. Every probe mints a fresh party token through
 // enqueueProbe, so the three probes also carry distinct jtis and pass a
 // gateway enforcing single-use party jti replay.
 func negativeIdempotencyReplay(ctx context.Context, env *Env) error {
@@ -40,8 +41,11 @@ func negativeIdempotencyReplay(ctx context.Context, env *Env) error {
 	if err != nil {
 		return named(name, err)
 	}
-	if s1 < 200 || s1 > 299 {
-		return named(name, fmt.Errorf("first enqueue status %d, want 2xx", s1))
+	if s1 != http.StatusAccepted {
+		return named(name, fmt.Errorf("first enqueue status %d, want 202", s1))
+	}
+	if err := requireWebhookID(b1); err != nil {
+		return named(name, err)
 	}
 	s2, b2, err := enqueueProbe(ctx, env, path, idem, first)
 	if err != nil {
@@ -55,6 +59,23 @@ func negativeIdempotencyReplay(ctx context.Context, env *Env) error {
 		return named(name, err)
 	}
 	return named(name, expectDeny(s3, b3, http.StatusUnprocessableEntity, "GW-HOOK-008"))
+}
+
+// requireWebhookID decodes a 202 enqueue body and requires a non-empty
+// webhook_id.
+//
+// Parameters: body is the bounded first-probe response body.
+// Returns: an error naming the missing or undecodable webhook_id, or
+// nil when the body carries one.
+func requireWebhookID(body []byte) error {
+	var res wire.EnqueueWebhookResponse
+	if err := json.Unmarshal(body, &res); err != nil {
+		return fmt.Errorf("first enqueue body lacks webhook_id: %w", err)
+	}
+	if res.WebhookID == "" {
+		return fmt.Errorf("first enqueue body lacks webhook_id")
+	}
+	return nil
 }
 
 // enqueueProbe issues one enqueue webhook probe with a freshly minted
