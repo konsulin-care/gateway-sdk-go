@@ -1,9 +1,8 @@
 # webhooks
 
-**Purpose**: webhook routes per PRD §9.6 — `Enqueue` (`POST /v1/webhooks`),
-`Sync` (`POST /v1/webhooks/sync`; relays the provider's
-`X-Quota-Remaining` response header verbatim on 2xx for provider-metered
-listings, omitted when the provider sent none), `Status`
+**Purpose**: webhook routes per PRD §9.6 — `Invoke` (`POST /v1/webhooks`,
+mode-aware), `Enqueue` (`POST /v1/webhooks`, async-only compatibility alias),
+`Sync` (`POST /v1/webhooks/sync`; deprecated), `Status`
 (`GET /v1/webhooks/{id}/status`), `Result` (`POST /v1/webhooks/{id}/result`,
 party-auth path), and `ResultWithTicket` (same route over the
 **single-use result ticket**, `auth:ticket`). Inbound deliveries/results and
@@ -11,22 +10,45 @@ the gateway→buyer `payment-required`/`service-receipt` event pushes arrive
 at the party's own endpoints and are covered by `verify` middleware
 (SDK-VERIFY), not by this package.
 
+`Invoke` (`POST /v1/webhooks`, party auth, `Idempotency-Key` required) is
+mode-aware and returns `InvokeResult`: a **202** async response decodes
+`EnqueueWebhookResponse` (`WebhookID`, `Mode: "async"`, nil `Sync` and
+`QuotaRemaining`); a **200** sync response decodes `SyncWebhookResponse`
+(`Mode: "sync"`, non-nil `Sync`) and relays the provider's
+`X-Quota-Remaining` response header **verbatim** in `QuotaRemaining` for
+provider-metered listings, leaving it nil when the provider sent none. Any
+other 2xx status fails closed.
+
+`Enqueue` is the async-only compatibility alias over `Invoke`: it returns
+the 202 `EnqueueWebhookResponse` on the async branch, and returns
+`ErrSyncListing` when the gateway answers 200 with a sync envelope instead
+of 202 — callers on sync listings should use `Invoke`.
+
+`Sync` (`POST /v1/webhooks/sync`) forwards one invocation inline and returns
+`SyncResult` with the verbatim `QuotaRemaining`. **Deprecated:** `POST
+/v1/webhooks/sync` is removed in **gateway v0.3.0**, and async listings
+answer **409 `GW-HOOK-010`**; use `Invoke` with a sync-mode listing instead.
+
 **Allowed imports** (PRD §7 dependency rules): standard library, `client`,
 `auth`, `wire`.
 
 **Related requirements**: SDK-API-001, SDK-API-002.
 
 **Files** (actual):
-- `webhooks.go` — `Client`, `New(cli, gatewayURL)`, `Enqueue`, `Sync`
-  (returns `SyncResult` with the verbatim `QuotaRemaining`), `Status`,
-  `Result` methods (context, `*wire.Error`; `Idempotency-Key` on the
-  creates)
+- `webhooks.go` — `Client`, `New(cli, gatewayURL)`, `ErrSyncListing`,
+  `Enqueue` (async-only alias), `Sync` (deprecated; returns `SyncResult`
+  with the verbatim `QuotaRemaining`), `Status`, `Result` methods (context,
+  `*wire.Error`; `Idempotency-Key` on the creates)
+- `invoke.go` — `Invoke` and `InvokeResult` (mode-aware 202 async / 200 sync
+  branching with `QuotaRemaining`)
 - `result.go` — `ResultWithTicket` (single attempt, generated
   `Idempotency-Key`, ticket as the Bearer credential), `ResultOption`,
   `WithResponseMeta` (captures `client.ResponseMeta` incl. the sent key
   on success and failure alike)
 - `doc.go` — package doc
 - `webhooks_test.go` — route tests against `gatewaytest` fakes
+- `invoke_test.go` — mode-aware `Invoke`, `Enqueue` `ErrSyncListing`, and
+  `QuotaRemaining` branch tests
 
 **Built by**: `docs/tasks/03-client-and-routes.md`.
 
