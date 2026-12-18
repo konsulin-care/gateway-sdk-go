@@ -126,6 +126,37 @@ func (c *Client) Get(ctx context.Context, id string) (*wire.OwnerListing, error)
 	return &out, nil
 }
 
+// Update patches one owner listing at PATCH /v1/listings/{id}
+// (SDK-API-001): the request is signed by the client's party signer
+// (AuthParty), carries an Idempotency-Key, the id is path-escaped, and
+// only the six mutable pointer fields set in req are marshalled (nil
+// pointers are omitted). A gateway failure surfaces as *wire.Error
+// (SDK-CLIENT-003).
+// Parameters: ctx is the call context; id is the listing id to patch;
+// req holds the mutable fields to change.
+// Returns: the decoded UpdateListingResponse, or an error. Never panics.
+func (c *Client) Update(ctx context.Context, id string, req wire.UpdateListingRequest) (*wire.UpdateListingResponse, error) {
+	body, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("listings: update: request JSON: %w", err)
+	}
+	resp, err := c.cli.Do(ctx, client.Request{
+		Method:     http.MethodPatch,
+		Path:       "/v1/listings/" + url.PathEscape(id),
+		Body:       body,
+		Auth:       wire.AuthParty,
+		Idempotent: true,
+	})
+	if err != nil {
+		return nil, err
+	}
+	var out wire.UpdateListingResponse
+	if err := client.DecodeInto(resp, &out); err != nil {
+		return nil, fmt.Errorf("listings: update: %w", err)
+	}
+	return &out, nil
+}
+
 // ListMine fetches every listing owned by the caller, in every state, at
 // GET /v1/listings/mine (SDK-API-001): the request is signed by the
 // client's party signer (AuthParty) and — as a read — sends no
