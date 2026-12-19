@@ -240,7 +240,9 @@ func routeFixture(t *testing.T) (*gatewaytest.Gateway, map[string]func(context.C
 			return err
 		},
 		"webhooks/Sync": func(ctx context.Context) error {
-			_, err := wc.Sync(ctx, wire.SyncWebhookRequest{
+			// The alias row stays in the route table until gateway v0.3.0
+			// removes it; this invoker deliberately covers it.
+			_, err := wc.Sync(ctx, wire.SyncWebhookRequest{ //nolint:staticcheck // SA1019: invoker deliberately covers the deprecated POST /v1/webhooks/sync route row until gateway v0.3.0 removes the alias.
 				To: "01HZYPROVIDER000001", Service: "research-data",
 				Payload: json.RawMessage(`{"query":"cohort"}`),
 			})
