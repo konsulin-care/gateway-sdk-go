@@ -8,12 +8,16 @@ runtime, MIT licensed — `go get github.com/konsulin-care/gateway-sdk-go`.
 
 ## Status
 
-**v0.1.0 released** — the packages, docs and tooling are in place and the
-recipes below run offline. **v0.1.1 in progress** — the additive ADDENDUM
-backend-adoption items (`SDKP-001`…`SDKP-009`), shipping as SDK `v0.1.1`
-paired with gateway `v0.1.2`. Requirement-by-requirement status lives in
-the PRD [PROPOSAL.md](PROPOSAL.md), the addendum
-[ADDENDUM.md](ADDENDUM.md), and the phase tasks under
+**v0.2.0 released** — the listing-management contract (explicit listing
+`mode`, the six-field pointer-only `UpdateListingRequest`, owner listing routes
+`Get`/`ListMine`/`Update`, mode-aware `webhooks.Invoke` with async 202 / sync
+200 branches, deprecated `Sync`, and delivery-token `mode` claim validation)
+ships as SDK `v0.2.0` paired with gateway `v0.2.0` and conformance runner
+`v0.2.0`; the golden mirror is refreshed for the v0.2.0 contract. The
+packages, docs and tooling are in place and the recipes below run offline.
+Requirement-by-requirement status lives in the PRD
+[PROPOSAL.md](PROPOSAL.md), the addendum [ADDENDUM.md](ADDENDUM.md), the
+version matrix [COMPATIBILITY.md](COMPATIBILITY.md), and the phase tasks under
 [docs/tasks/](docs/tasks/).
 
 ## Recipes (SDK-README-001)
@@ -348,7 +352,7 @@ environment.
 	if err != nil {
 		log.Fatal(err)
 	}
-	g.Script(http.MethodPost, "/v1/webhooks/sync", gatewaytest.ScriptStep{
+	g.Script(http.MethodPost, "/v1/webhooks", gatewaytest.ScriptStep{
 		Status: http.StatusOK,
 		Body: exampleJSON(wire.SyncWebhookResponse{
 			StatusCode: 200, Body: sealed, ContentType: "application/jose+jwt", WebhookID: "01JAV3Q6R7K9X2M4N8P0Q1S5T7",
@@ -363,13 +367,13 @@ environment.
 	if err != nil {
 		log.Fatal(err)
 	}
-	inv, err := wh.Sync(ctx, wire.SyncWebhookRequest{
+	inv, err := wh.Invoke(ctx, wire.EnqueueWebhookRequest{
 		To: "01HZYPROVIDER00000001", Service: "federation-pepper", Payload: json.RawMessage(`{"subject":"user-123"}`),
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
-	sealedPepper := inv.Body // the sealed JWE, kept as received
+	sealedPepper := inv.Sync.Body // the sealed JWE, kept as received
 
 	// At startup, open it once with the party's X25519 private key into
 	// memory only — the plaintext pepper never touches disk or env.

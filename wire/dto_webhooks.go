@@ -2,8 +2,11 @@ package wire
 
 import "encoding/json"
 
-// EnqueueWebhookRequest is the POST /v1/webhooks body: one async
-// marketplace invocation against a provider webhook listing.
+// EnqueueWebhookRequest is the POST /v1/webhooks body: one mode-aware
+// marketplace invocation against a provider webhook listing. POST
+// /v1/webhooks branches on the listing mode: async listings answer 202
+// EnqueueWebhookResponse, while sync listings answer 200 with the
+// SyncWebhookResponse envelope.
 type EnqueueWebhookRequest struct {
 	// To is the provider party (must hold an active webhook listing
 	// under Service).
@@ -18,14 +21,16 @@ type EnqueueWebhookRequest struct {
 	Payload json.RawMessage `json:"payload"`
 }
 
-// EnqueueWebhookResponse is the 202 body of POST /v1/webhooks.
+// EnqueueWebhookResponse is the 202 async body of POST /v1/webhooks.
+// Sync listings reuse SyncWebhookResponse on the 200 branch instead.
 type EnqueueWebhookResponse struct {
 	// WebhookID is the 26-char ULID of the outbox row.
 	WebhookID string `json:"webhook_id"`
 }
 
 // SyncWebhookRequest is the POST /v1/webhooks/sync body: the inline
-// forward twin of EnqueueWebhookRequest.
+// forward twin of EnqueueWebhookRequest. POST /v1/webhooks is also
+// mode-aware and uses SyncWebhookResponse as its sync envelope.
 type SyncWebhookRequest struct {
 	// To is the provider party (must hold an active webhook listing
 	// under Service).
@@ -40,7 +45,9 @@ type SyncWebhookRequest struct {
 }
 
 // SyncWebhookResponse is the 200 body of POST /v1/webhooks/sync: the
-// upstream response relayed verbatim within the gateway envelope.
+// upstream response relayed verbatim within the gateway envelope. It
+// is reused as the sync envelope of mode-aware POST /v1/webhooks; a
+// raw-JWE sync reply is deliberately not modelled.
 type SyncWebhookResponse struct {
 	// StatusCode is the upstream HTTP status (numeric).
 	StatusCode int `json:"status_code"`

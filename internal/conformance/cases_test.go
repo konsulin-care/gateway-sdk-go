@@ -99,6 +99,9 @@ func scriptDeny(t *testing.T, g *gatewaytest.Gateway, name string) {
 		g.Script(http.MethodGet, partyHealthPath, denyStep(t, http.StatusUnauthorized, "GW-ADMIN-004"))
 	case "capability-denied":
 		g.Script(http.MethodPost, webhooksPath, denyStep(t, http.StatusForbidden, wire.CodeCapabilityDenied))
+	case "mode-mismatch":
+		g.Script(http.MethodPost, webhooksSyncPath,
+			denyStep(t, http.StatusConflict, "GW-HOOK-010"))
 	case "idempotency-replay":
 		// The canned idempotency store already replays the same key plus
 		// same body byte-identically and denies the body conflict 422
@@ -118,7 +121,7 @@ func scriptAccept(t *testing.T, g *gatewaytest.Gateway, name string) {
 	t.Helper()
 	switch name {
 	case "idempotency-replay":
-		g.Script(http.MethodPost, webhooksSyncPath,
+		g.Script(http.MethodPost, webhooksPath,
 			gatewaytest.ScriptStep{Status: http.StatusOK},
 			gatewaytest.ScriptStep{Status: http.StatusOK},
 			gatewaytest.ScriptStep{Status: http.StatusOK})
@@ -129,10 +132,10 @@ func scriptAccept(t *testing.T, g *gatewaytest.Gateway, name string) {
 }
 
 // TestConformanceNegativeCasesAllNamed asserts the registry carries
-// exactly the nine SDK-CONF-002 negative case names, that every case
-// name is unique and non-empty, and that each negative case reports
-// pass when the target returns its expected deny and fail when a
-// scripted gatewaytest wrongly accepts.
+// exactly the ten SDK-CONF-002 negative case names in contract order,
+// that every case name is unique and non-empty, and that each negative
+// case reports pass when the target returns its expected deny and fail
+// when a scripted gatewaytest wrongly accepts.
 func TestConformanceNegativeCasesAllNamed(t *testing.T) {
 	cases := Registry()
 
@@ -147,8 +150,22 @@ func TestConformanceNegativeCasesAllNamed(t *testing.T) {
 			negative = append(negative, c.Name)
 		}
 	}
+	wantOrder := []string{
+		"wrong-signing-key",
+		"replayed-enrollment-token",
+		"wrong-typ",
+		"body-sha256-mismatch",
+		"expired-token",
+		"unknown-kid",
+		"idempotency-replay",
+		"mode-mismatch",
+		"capability-denied",
+		"revoked-party",
+	}
+	require.Equal(t, wantOrder, NegativeNames,
+		"NegativeNames must keep the SDK-CONF-002 negative order")
 	require.Equal(t, NegativeNames, negative,
-		"registry must carry exactly the nine SDK-CONF-002 negative cases in order")
+		"registry must carry exactly the ten SDK-CONF-002 negative cases in order")
 
 	for _, c := range cases {
 		if c.Kind != KindNegative {
@@ -177,14 +194,15 @@ func TestConformanceNegativeCasesAllNamed(t *testing.T) {
 	}
 }
 
-// TestIdempotencyReplaySyncService asserts the idempotency-replay
-// case sends Env.ListingService as the sync request's service field,
-// defaulting to the chain listing name when the env leaves it empty,
-// that its three probes reuse one idempotency key with the first two
-// bodies byte-identical (the replay) and the third conflicting, and —
-// under the fake's single-use party jti enforcement — that every probe
-// carries a fresh, non-empty party jti instead of replaying one token.
-func TestIdempotencyReplaySyncService(t *testing.T) {
+// TestIdempotencyReplayEnqueueService asserts the idempotency-replay
+// case sends Env.ListingService as the POST /v1/webhooks enqueue
+// request's service field, defaulting to the chain listing name when
+// the env leaves it empty, that its three probes reuse one idempotency
+// key with the first two bodies byte-identical (the replay) and the
+// third conflicting, and — under the fake's single-use party jti
+// enforcement — that every probe carries a fresh, non-empty party jti
+// instead of replaying one token.
+func TestIdempotencyReplayEnqueueService(t *testing.T) {
 	tests := []struct {
 		name           string
 		listingService string
@@ -205,39 +223,83 @@ func TestIdempotencyReplaySyncService(t *testing.T) {
 			require.NoError(t, negativeIdempotencyReplay(ctx, env),
 				"replay must pass against the fake's byte-identical replay store")
 
-			var syncs []gatewaytest.RecordedRequest
+			var enqueues []gatewaytest.RecordedRequest
 			for _, rec := range g.Recorded() {
-				if rec.Method == http.MethodPost && rec.Path == webhooksSyncPath {
-					syncs = append(syncs, rec)
+				if rec.Method == http.MethodPost && rec.Path == webhooksPath {
+					enqueues = append(enqueues, rec)
 				}
 			}
-			require.Len(t, syncs, 3, "replay must send first, replay, and conflict probes")
-			require.NotEmpty(t, syncs[0].IdempotencyKey, "probes must carry an idempotency key")
-			for i, rec := range syncs {
-				assert.Equal(t, syncs[0].IdempotencyKey, rec.IdempotencyKey,
-					"sync probe %d must reuse the first idempotency key", i)
+			require.Len(t, enqueues, 3, "replay must send first, replay, and conflict probes")
+			for _, rec := range g.Recorded() {
+				assert.NotEqual(t, webhooksSyncPath, rec.Path,
+					"replay probes must use POST /v1/webhooks, not the deprecated sync route")
 			}
-			require.Equal(t, syncs[0].Body, syncs[1].Body,
+			require.NotEmpty(t, enqueues[0].IdempotencyKey, "probes must carry an idempotency key")
+			for i, rec := range enqueues {
+				assert.Equal(t, enqueues[0].IdempotencyKey, rec.IdempotencyKey,
+					"enqueue probe %d must reuse the first idempotency key", i)
+			}
+			require.Equal(t, enqueues[0].Body, enqueues[1].Body,
 				"the replay probe must resend a byte-identical body")
-			require.NotEqual(t, syncs[0].Body, syncs[2].Body,
+			require.NotEqual(t, enqueues[0].Body, enqueues[2].Body,
 				"the conflict probe must carry a different body")
-			for i, rec := range syncs {
-				var req wire.SyncWebhookRequest
-				require.NoError(t, json.Unmarshal(rec.Body, &req), "decode sync probe %d body", i)
-				assert.Equal(t, tc.want, req.Service, "sync probe %d service", i)
+			for i, rec := range enqueues {
+				var req wire.EnqueueWebhookRequest
+				require.NoError(t, json.Unmarshal(rec.Body, &req), "decode enqueue probe %d body", i)
+				assert.Equal(t, tc.want, req.Service, "enqueue probe %d service", i)
 			}
 			// Single-use jti enforcement is on: every probe must mint a
 			// fresh party token, so each probe carries a distinct jti.
-			seen := make(map[string]int, len(syncs))
-			for i, rec := range syncs {
-				require.NotEmpty(t, rec.PartyJTI, "sync probe %d must carry a party jti", i)
+			seen := make(map[string]int, len(enqueues))
+			for i, rec := range enqueues {
+				require.NotEmpty(t, rec.PartyJTI, "enqueue probe %d must carry a party jti", i)
 				prev, dup := seen[rec.PartyJTI]
 				require.False(t, dup,
-					"sync probe %d replays probe %d's party jti %q", i, prev, rec.PartyJTI)
+					"enqueue probe %d replays probe %d's party jti %q", i, prev, rec.PartyJTI)
 				seen[rec.PartyJTI] = i
 			}
 		})
 	}
+}
+
+// TestModeMismatchUsesAsyncListing asserts mode-mismatch invokes the
+// deprecated Sync alias at POST /v1/webhooks/sync against
+// Env.ListingService's async listing, requires the 409 GW-HOOK-010 deny,
+// and fails when the fake accepts with the canned 200 sync envelope.
+func TestModeMismatchUsesAsyncListing(t *testing.T) {
+	t.Run("sends the async service to the sync alias", func(t *testing.T) {
+		g := gatewaytest.NewGateway()
+		t.Cleanup(g.Close)
+		g.Script(http.MethodPost, webhooksSyncPath,
+			denyStep(t, http.StatusConflict, "GW-HOOK-010"))
+		env := negativeEnv(g)
+		env.ListingService = "async-listing-svc"
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		require.NoError(t, negativeModeMismatch(ctx, env))
+
+		var probes []gatewaytest.RecordedRequest
+		for _, rec := range g.Recorded() {
+			if rec.Method == http.MethodPost && rec.Path == webhooksSyncPath {
+				probes = append(probes, rec)
+			}
+		}
+		require.Len(t, probes, 1, "mode-mismatch must send one deprecated sync probe")
+		var req wire.SyncWebhookRequest
+		require.NoError(t, json.Unmarshal(probes[0].Body, &req))
+		assert.Equal(t, env.PartyID, req.To)
+		assert.Equal(t, "async-listing-svc", req.Service)
+		assert.NotEmpty(t, probes[0].IdempotencyKey)
+		assert.NotEmpty(t, probes[0].PartyJTI)
+	})
+
+	t.Run("fails when the gateway accepts", func(t *testing.T) {
+		g := gatewaytest.NewGateway()
+		t.Cleanup(g.Close)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		require.Error(t, negativeModeMismatch(ctx, negativeEnv(g)))
+	})
 }
 
 // assertRevokeBeforeProbe asserts the recorded request order for the

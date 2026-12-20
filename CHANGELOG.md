@@ -8,6 +8,39 @@ the same PR.
 
 ## [Unreleased]
 
+## [v0.2.0]
+
+Listing-management release paired with gateway `v0.2.0` (breaking v0 minor:
+see [COMPATIBILITY.md](COMPATIBILITY.md)).
+
+### Added
+
+- `wire` — listing mode/billing/owner DTOs (`CreateListingRequest` and
+  `CreateListingResponse` carry `mode`, `billing`, `period`, and nullable
+  `quota`), the six-field pointer-only `UpdateListingRequest`
+  (`description`, `endpoint_url`, `price`, `mode`, `quota`, `state`), the
+  owner shapes `OwnerListing`, `GetMyListingsResponse`, and
+  `UpdateListingResponse`, and the `GW-PAY-008`/`GW-HOOK-010` conflict codes.
+- `listings` — mode-aware `Create` (sends `mode` explicitly) plus owner
+  listing routes `Get`, `ListMine`, and `Update` over the expanded 22-row
+  route table.
+- `webhooks` — mode-aware `Invoke` returning a 202 async branch or 200 sync
+  branch (with verbatim `X-Quota-Remaining`); `Enqueue` becomes an async-only
+  compatibility alias returning `ErrSyncListing` on the sync branch; `Sync`
+  is deprecated ahead of its gateway v0.3.0 removal (async listings deny with
+  409 `GW-HOOK-010`).
+- `verify` — delivery-token `mode` claim validation: a `ks-delivery+jwt`
+  carrying a mode claim must name `sync` or `async`, a non-string claim is
+  denied, and a delivery without the claim remains accepted.
+- `gatewaytest`, conformance, and docs — fakes for the expanded route table,
+  new `invoke-async`/`invoke-sync` positive and `mode-mismatch` negative
+  conformance cases, the idempotency replay probe moved to
+  `POST /v1/webhooks` and requiring 202 with a non-empty `webhook_id` on the
+  first probe, refreshed golden mirror, and the v0.2.0 compatibility/status
+  documentation.
+
+## [v0.1.1] - 2026-11-09
+
 ### Added
 
 - `envelope` — Bound Envelope helpers: `SealBound` seals the wrapper
@@ -126,5 +159,7 @@ maintainer step, never automated (SDK-CONF-003).
 - Repo — ADRs 001–012, phase task files, tested README recipes,
   CONTRIBUTING/SECURITY/CHANGELOG/COMPATIBILITY, and a CI DCO check.
 
-[Unreleased]: https://github.com/konsulin-care/gateway-sdk-go/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/konsulin-care/gateway-sdk-go/compare/v0.2.0...HEAD
+[v0.2.0]: https://github.com/konsulin-care/gateway-sdk-go/releases/tag/v0.2.0
+[v0.1.1]: https://github.com/konsulin-care/gateway-sdk-go/releases/tag/v0.1.1
 [v0.1.0]: https://github.com/konsulin-care/gateway-sdk-go/releases/tag/v0.1.0

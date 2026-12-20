@@ -15,14 +15,19 @@ arrive.
 ## Decision
 
 - **mise** pins every tool (`.mise.toml`): Go 1.27, golangci-lint 2.15.0,
-  lefthook 2.2.2, govulncheck (version-pinned). Tasks: `mise run qc`,
-  `mise run hooks`, `mise run e2e-gateway`.
+  lefthook 2.2.2, govulncheck (version-pinned). The Go patch is pinned
+  explicitly (**1.27.5**) and `mise.lock` is committed alongside it for
+  checksummed, reproducible installs; Renovate keeps the Go patch fresh.
+  Tasks: `mise run qc`, `mise run hooks`, `mise run e2e-gateway`.
 - **lefthook** guards the repo, **pre-commit and pre-push hooks only** —
   no `commit-msg` hook, no `pre-merge-commit` hook:
   - pre-commit (parallel): format, lint (staged, `--new-from-rev=HEAD`), vet,
     lines, secret — all via `mise run qc --<flag>`.
   - pre-push: full lint (`QC_SCOPE=all`), deps, `go test -race ./...`, vuln.
-  - The local gate is the CI gate: both run the same `scripts/qc.sh`.
+  - The local gate is the CI gate: both run the same `scripts/qc.sh`. The
+    full-scope secret scan fails closed: it resolves its base ref from
+    `QC_BASE_REF`, defaulting to `origin/${BASE_BRANCH:-master}`, and aborts
+    non-zero when that ref cannot be resolved rather than scanning nothing.
 - **golangci-lint v2** (`.golangci.yml`): errcheck, govet, ineffassign,
   staticcheck, unused, revive (exported-symbol doc comments), depguard
   (non-test files: stdlib + this module only; denies go-jose, x/crypto,
@@ -51,6 +56,9 @@ arrive.
   code gocyclo misses.
 
 **Negative:**
+- The vulnerability gate is only as fresh as the pinned Go patch: a new
+  standard-library advisory lands as a toolchain-patch bump (Renovate PR)
+  rather than as an unrelated code change.
 - The 15 threshold admits moderately complex functions that a stricter gate
   (e.g., 10) would force apart — accepted for a small-team codebase; split
   before growing.

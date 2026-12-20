@@ -166,6 +166,8 @@ func TestCodeCatalogLookup(t *testing.T) {
 		{code: "GW-HOOK-006", status: http.StatusPaymentRequired, disposition: wire.DispositionStop},
 		{code: "GW-HOOK-008", status: http.StatusUnprocessableEntity, disposition: wire.DispositionFixRequest},
 		{code: "GW-HOOK-009", status: http.StatusServiceUnavailable, disposition: wire.DispositionRetry},
+		{code: "GW-HOOK-010", status: http.StatusConflict, disposition: wire.DispositionFixRequest},
+		{code: "GW-PAY-008", status: http.StatusConflict, disposition: wire.DispositionFixRequest},
 		{code: "GW-RATE-001", status: http.StatusTooManyRequests, disposition: wire.DispositionRetry},
 		{code: "GW-IDX-011", status: http.StatusTooManyRequests, disposition: wire.DispositionRetry},
 		{code: "GW-STS-005", status: http.StatusTooManyRequests, disposition: wire.DispositionRetry},
@@ -180,6 +182,14 @@ func TestCodeCatalogLookup(t *testing.T) {
 			assert.Equal(t, tc.status, entry.Status)
 			assert.Equal(t, tc.disposition, entry.Disposition)
 		})
+	}
+
+	for _, withheld := range []string{"GW-PAY-009", "GW-PAY-010", "GW-PAY-011"} {
+		_, ok := wire.LookupCode(withheld)
+		assert.False(t, ok, "LookupCode(%q) must miss", withheld)
+		for _, entry := range wire.Codes() {
+			assert.NotEqual(t, withheld, entry.Code, "Codes() must not define %s", withheld)
+		}
 	}
 
 	api002, ok := wire.LookupCode(wire.CodeIdempotencyInProgressGateway)
@@ -238,6 +248,7 @@ func TestCodeCatalogComplete(t *testing.T) {
 		"GW-PAY-005": {404, fix},
 		"GW-PAY-006": {400, fix},
 		"GW-PAY-007": {502, retry},
+		"GW-PAY-008": {409, fix},
 		// GW-HOOK — Integration plane
 		"GW-HOOK-001": {404, fix},
 		"GW-HOOK-002": {500, retry},
@@ -248,6 +259,7 @@ func TestCodeCatalogComplete(t *testing.T) {
 		"GW-HOOK-007": {401, reauth},
 		"GW-HOOK-008": {422, fix},
 		"GW-HOOK-009": {503, retry},
+		"GW-HOOK-010": {409, fix},
 		// GW-ADMIN — Operator plane
 		"GW-ADMIN-001": {401, reauth},
 		"GW-ADMIN-002": {400, fix},

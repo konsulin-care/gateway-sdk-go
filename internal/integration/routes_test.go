@@ -30,6 +30,7 @@ const (
 	testPartyID   = "01HZYPARTY0000000000"
 	testPaymentID = "01HZYPAYMENT000001"
 	testWebhookID = "01JAV3Q6R7K9X2M4N8P0Q1S5T7"
+	testListingID = "01HZYLISTING000001"
 )
 
 // TestRouteTableRowsThroughTypedFunctions covers SDK-API-001 and
@@ -124,13 +125,15 @@ func requireKSPartyBearer(t *testing.T, rec gatewaytest.RecordedRequest, row wir
 // the table row itself rather than restated per call.
 // Parameters: pattern is the row's path pattern.
 // Returns: the payment id for payment paths, the webhook id for webhook
-// paths, the party id otherwise.
+// paths, the listing id for listing paths, the party id otherwise.
 func pathID(pattern string) string {
 	switch {
 	case strings.Contains(pattern, "/payments/"):
 		return testPaymentID
 	case strings.Contains(pattern, "/webhooks/"):
 		return testWebhookID
+	case strings.Contains(pattern, "/listings/"):
+		return testListingID
 	default:
 		return testPartyID
 	}
@@ -216,22 +219,30 @@ func routeFixture(t *testing.T) (*gatewaytest.Gateway, map[string]func(context.C
 			})
 			return err
 		},
-		"listings/List": func(ctx context.Context) error { _, err := lc.List(ctx); return err },
+		"listings/List":     func(ctx context.Context) error { _, err := lc.List(ctx); return err },
+		"listings/ListMine": func(ctx context.Context) error { _, err := lc.ListMine(ctx); return err },
+		"listings/Get":      func(ctx context.Context) error { _, err := lc.Get(ctx, testListingID); return err },
+		"listings/Update": func(ctx context.Context) error {
+			_, err := lc.Update(ctx, testListingID, wire.UpdateListingRequest{})
+			return err
+		},
 		"payments/Create": func(ctx context.Context) error {
 			_, err := pyc.Create(ctx, wire.CreatePaymentRequest{ListingID: "01HZYLISTING000001"})
 			return err
 		},
 		"payments/Get":         func(ctx context.Context) error { _, err := pyc.Get(ctx, testPaymentID); return err },
 		"payments/AccessToken": func(ctx context.Context) error { _, err := pyc.AccessToken(ctx, testPaymentID); return err },
-		"webhooks/Enqueue": func(ctx context.Context) error {
-			_, err := wc.Enqueue(ctx, wire.EnqueueWebhookRequest{
+		"webhooks/Invoke": func(ctx context.Context) error {
+			_, err := wc.Invoke(ctx, wire.EnqueueWebhookRequest{
 				To: "01HZYPROVIDER000001", Service: "research-data",
 				Payload: json.RawMessage(`{"query":"cohort"}`),
 			})
 			return err
 		},
 		"webhooks/Sync": func(ctx context.Context) error {
-			_, err := wc.Sync(ctx, wire.SyncWebhookRequest{
+			// The alias row stays in the route table until gateway v0.3.0
+			// removes it; this invoker deliberately covers it.
+			_, err := wc.Sync(ctx, wire.SyncWebhookRequest{ //nolint:staticcheck // SA1019: invoker deliberately covers the deprecated POST /v1/webhooks/sync route row until gateway v0.3.0 removes the alias.
 				To: "01HZYPROVIDER000001", Service: "research-data",
 				Payload: json.RawMessage(`{"query":"cohort"}`),
 			})

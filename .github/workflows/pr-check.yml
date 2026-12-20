@@ -21,9 +21,26 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: the secret scan takes a three-dot diff against the
+          # base branch, which needs the merge base to resolve.
+          fetch-depth: 0
+      # A PR checkout is a shallow single merge ref, so origin/<base> does not
+      # exist until it is fetched. Fetch it into a remote-tracking ref (never
+      # refs/heads/..., which git refuses for a checked-out branch) using the
+      # same form as dco.yml.
+      - name: Fetch base ref
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
       - name: Set up mise
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
       - name: Quality gate
+        env:
+          # Push builds diff against the previous tip; pull_request has no
+          # before sha, so qc.sh falls back to origin/<base>.
+          QC_BASE_REF: ${{ github.event.before }}
         run: mise run qc --format --lint --vet --lines --secret --deps --test --vuln
 
   e2e-offline:

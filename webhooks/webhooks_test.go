@@ -103,6 +103,31 @@ func TestEnqueuePostsWithPartyAuthAndIdempotencyKey(t *testing.T) {
 	assert.Equal(t, "curated-cohort", body.Service)
 }
 
+// TestEnqueueReturnsErrSyncListingOnSyncEnvelope covers assertion 2: a
+// scripted 200 sync envelope on POST /v1/webhooks makes the async-only
+// Enqueue alias fail with the exported ErrSyncListing sentinel.
+func TestEnqueueReturnsErrSyncListingOnSyncEnvelope(t *testing.T) {
+	g, wh, _ := fixture(t)
+	envelope, err := json.Marshal(wire.SyncWebhookResponse{
+		StatusCode:  200,
+		Body:        `{"status":"healthy"}`,
+		ContentType: "application/json",
+		WebhookID:   webhookID,
+	})
+	require.NoError(t, err)
+	g.Script(http.MethodPost, "/v1/webhooks", gatewaytest.ScriptStep{
+		Status: http.StatusOK, Body: envelope,
+	})
+	resp, err := wh.Enqueue(context.Background(), wire.EnqueueWebhookRequest{
+		To: "01HZXPROVIDER000001", Service: "metered-listing",
+		Payload: json.RawMessage(`{"op":"invoke"}`),
+	})
+	require.Error(t, err, "a sync envelope must not be accepted by Enqueue")
+	assert.Nil(t, resp)
+	assert.ErrorIs(t, err, ErrSyncListing, "Enqueue returns the exported ErrSyncListing sentinel")
+	assert.Len(t, g.Recorded(), 1)
+}
+
 // TestSyncExposesQuotaRemainingVerbatim covers assertion 2: Sync
 // POSTs /v1/webhooks/sync with party auth and exposes the relayed
 // X-Quota-Remaining header verbatim.

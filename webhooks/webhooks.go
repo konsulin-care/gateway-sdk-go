@@ -13,6 +13,11 @@ import (
 	"github.com/konsulin-care/gateway-sdk-go/wire"
 )
 
+// ErrSyncListing is returned by the async-only Enqueue compatibility
+// alias when the gateway answers 200 with a sync envelope instead of
+// 202. The caller should use Invoke or a sync-mode listing flow.
+var ErrSyncListing = errors.New("webhooks: sync envelope returned to async-only Enqueue")
+
 // Client routes the webhook endpoints (SDK-API-001, SDK-API-002):
 // Enqueue, Sync, Status, and Result execute through the injected
 // *client.Client — Enqueue, Sync and Status are signed by the client's
@@ -50,34 +55,30 @@ func New(cli *client.Client, gatewayURL string) (*Client, error) {
 }
 
 // Enqueue queues one async marketplace invocation at POST /v1/webhooks
-// (SDK-API-001): the request is signed by the client's party signer
-// (AuthParty), carries an Idempotency-Key (an idempotent create,
-// SDK-CLIENT-002), and the 202 body decodes into the outbox row id.
+// (SDK-API-001) as the async-only compatibility alias for Invoke: the
+// request is signed by the client's party signer (AuthParty), carries
+// an Idempotency-Key (an idempotent create, SDK-CLIENT-002), and the
+// 202 body decodes into the outbox row id. When the gateway answers 200
+// with a sync envelope instead of 202, Enqueue returns ErrSyncListing.
 // Parameters: ctx is the call context; req is the invocation to queue —
 // provider party, listing service name, optional user-scoped hash, and
 // the opaque payload relayed verbatim.
 // Returns: the decoded EnqueueWebhookResponse, or an error — a gateway
-// failure surfaces as *wire.Error (SDK-CLIENT-003). Never panics.
+// failure surfaces as *wire.Error (SDK-CLIENT-003), and a 200 sync
+// envelope returns the ErrSyncListing sentinel. Never panics.
 func (c *Client) Enqueue(ctx context.Context, req wire.EnqueueWebhookRequest) (*wire.EnqueueWebhookResponse, error) {
-	body, err := json.Marshal(req)
-	if err != nil {
-		return nil, fmt.Errorf("webhooks: enqueue: request JSON: %w", err)
-	}
-	resp, err := c.cli.Do(ctx, client.Request{
-		Method:     http.MethodPost,
-		Path:       "/v1/webhooks",
-		Body:       body,
-		Auth:       wire.AuthParty,
-		Idempotent: true,
-	})
+	res, err := c.Invoke(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	var out wire.EnqueueWebhookResponse
-	if err := client.DecodeInto(resp, &out); err != nil {
-		return nil, fmt.Errorf("webhooks: enqueue: %w", err)
+	switch res.Mode {
+	case "async":
+		return &wire.EnqueueWebhookResponse{WebhookID: res.WebhookID}, nil
+	case "sync":
+		return nil, ErrSyncListing
+	default:
+		return nil, fmt.Errorf("webhooks: enqueue: unexpected mode %q", res.Mode)
 	}
-	return &out, nil
 }
 
 // SyncResult is one Sync outcome: the gateway's relay envelope body plus
@@ -96,6 +97,11 @@ type SyncResult struct {
 // (SDK-CLIENT-002), and the 200 body decodes into the relayed upstream
 // response. The provider's X-Quota-Remaining header is exposed
 // verbatim on the returned SyncResult (SDK-WIRE-001).
+//
+// Deprecated: POST /v1/webhooks/sync is removed in gateway v0.3.0 and
+// answers 409 GW-HOOK-010 on async listings. Use Invoke with a
+// sync-mode listing instead.
+//
 // Parameters: ctx is the call context; req is the inline invocation —
 // provider party, listing service name, optional user-scoped hash, and
 // the opaque payload relayed verbatim.

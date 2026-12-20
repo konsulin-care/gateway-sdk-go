@@ -182,6 +182,42 @@ func TestGatewaytestIdempotency(t *testing.T) {
 	})
 }
 
+// TestGatewaytestListingOwnerRoutes asserts owner listing routes serve canned 200 bodies in match order.
+func TestGatewaytestListingOwnerRoutes(t *testing.T) {
+	g := newTestGateway(t)
+	for _, key := range []routeKey{
+		{http.MethodGet, "/v1/listings/mine"},
+		{http.MethodGet, "/v1/listings/{id}"},
+		{http.MethodPatch, "/v1/listings/{id}"},
+	} {
+		canned, ok := exampleRoutes[key]
+		require.True(t, ok)
+		path := strings.ReplaceAll(key.path, "{id}", "listing-1")
+		status, header, body := gatewayIssue(t, g, key.verb, path, "", "", nil)
+		assert.Equal(t, http.StatusOK, status)
+		assert.Equal(t, "application/json", header.Get("Content-Type"))
+		assert.Equal(t, canned.body, body)
+	}
+}
+
+// TestGatewaytestWebhooksScriptedSyncEnvelope asserts scripted 200 sync bodies are served verbatim.
+func TestGatewaytestWebhooksScriptedSyncEnvelope(t *testing.T) {
+	g := newTestGateway(t)
+	syncBody := []byte(`{"status_code":200,"body":"{\"status\":\"healthy\"}","content_type":"application/json","webhook_id":"01JAV3Q6R7K9X2M4N8P0Q1S5T7"}`)
+	headers := map[string]string{"X-Quota-Remaining": "7"}
+	g.Script(http.MethodPost, "/v1/webhooks", ScriptStep{Status: http.StatusOK, Headers: headers, Body: syncBody})
+	status, header, body := gatewayIssue(t, g, http.MethodPost, "/v1/webhooks", "", "", nil)
+	assert.Equal(t, http.StatusOK, status)
+	assert.Equal(t, "7", header.Get("X-Quota-Remaining"))
+	assert.Equal(t, syncBody, body)
+	canned, ok := exampleRoutes[routeKey{http.MethodPost, "/v1/webhooks"}]
+	require.True(t, ok)
+	require.Equal(t, http.StatusAccepted, canned.status)
+	status, _, body = gatewayIssue(t, g, http.MethodPost, "/v1/webhooks", "", "", nil)
+	assert.Equal(t, http.StatusAccepted, status)
+	assert.Equal(t, canned.body, body)
+}
+
 // TestGatewaytestScriptedSequence asserts a scripted 409 -> 429 (with
 // Retry-After) -> 200 sequence is served in order and the route then falls
 // back to its canned example.

@@ -14,6 +14,24 @@ import (
 // so an unset filter never sends an empty match.
 type ListOption func(q url.Values)
 
+// MineOption narrows GET /v1/listings/mine (SDKP-007): each option sets
+// one query parameter on the owner read. An option with an empty value
+// sets no parameter, so an unset filter never sends an empty match.
+type MineOption func(q url.Values)
+
+// WithMineName filters the owner read to listings whose name exactly
+// equals name (query parameter name).
+// Parameters: name — the listing title to match; empty sets no
+// parameter.
+// Returns: the MineOption for Client.ListMine.
+func WithMineName(name string) MineOption {
+	return func(q url.Values) {
+		if name != "" {
+			q.Set("name", name)
+		}
+	}
+}
+
 // WithName filters the read to listings whose name equals name (query
 // parameter name, GWP-005).
 // Parameters: name — the listing title to match; empty sets no

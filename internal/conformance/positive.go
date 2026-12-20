@@ -214,37 +214,6 @@ func runApprovals(ctx context.Context, env *Env) error {
 	return nil
 }
 
-// runListings creates the free webhook listing the payment step
-// purchases and the webhooks step invokes, lists the marketplace,
-// and threads the listing id and service name into env.
-func runListings(ctx context.Context, env *Env) error {
-	lc, err := listingsClient(env, "listings")
-	if err != nil {
-		return err
-	}
-	created, err := lc.Create(ctx, wire.CreateListingRequest{
-		Name: conformanceListingName, EndpointURL: env.callbackURL(), Price: 0, Invocation: "webhook",
-	})
-	if err != nil {
-		return named("listings: create", err)
-	}
-	if created.ListingID == "" {
-		return errors.New("conformance: listings: create returned no listing id")
-	}
-	rows, err := lc.List(ctx)
-	if err != nil {
-		return named("listings: list", err)
-	}
-	for _, row := range rows.Listings {
-		if row.ListingID == created.ListingID {
-			env.ListingID = created.ListingID
-			env.ListingService = conformanceListingName
-			return nil
-		}
-	}
-	return fmt.Errorf("conformance: listings: created listing %q not in the marketplace read", created.ListingID)
-}
-
 // runPaymentPaid purchases the free listing and requires the payment
 // to settle PAID immediately, on create and on the reconciliation read.
 func runPaymentPaid(ctx context.Context, env *Env) error {

@@ -61,12 +61,23 @@ var dtoCases = []dtoCase{
 	{name: "CreateListingRequest", new: func() any { return &wire.CreateListingRequest{} },
 		required: []string{"name", "endpoint_url", "price"}},
 	{name: "CreateListingResponse", new: func() any { return &wire.CreateListingResponse{} },
-		required: []string{"listing_id", "state"}},
+		required: []string{"listing_id", "state", "mode", "billing", "period", "quota"}},
 	{name: "ListingRow", new: func() any { return &wire.ListingRow{} },
 		required: []string{"listing_id", "provider_party_id", "name", "price", "currency",
-			"invocation", "price_scope", "metering"}},
+			"invocation", "price_scope", "metering", "mode", "billing", "period", "quota"}},
 	{name: "GetListingsResponse", new: func() any { return &wire.GetListingsResponse{} },
 		required: []string{"listings"}},
+	{name: "UpdateListingRequest", new: func() any { return &wire.UpdateListingRequest{} },
+		required: []string{}},
+	{name: "OwnerListing", new: func() any { return &wire.OwnerListing{} },
+		required: []string{"listing_id", "provider_party_id", "name", "price", "currency",
+			"state", "invocation", "price_scope", "metering", "mode", "billing", "period",
+			"quota", "pending_deliveries"}},
+	{name: "GetMyListingsResponse", new: func() any { return &wire.GetMyListingsResponse{} },
+		required: []string{"listings"}},
+	{name: "UpdateListingResponse", new: func() any { return &wire.UpdateListingResponse{} },
+		required: []string{"listing_id", "provider_party_id", "name", "price", "currency",
+			"state", "invocation", "price_scope", "metering", "mode"}},
 	{name: "CreatePaymentRequest", new: func() any { return &wire.CreatePaymentRequest{} },
 		required: []string{}},
 	{name: "CreatePaymentResponse", new: func() any { return &wire.CreatePaymentResponse{} },
@@ -292,4 +303,72 @@ func TestDecodeResponseWithUnknownFields(t *testing.T) {
 	assert.Equal(t, "2026-12-31T12:05:00Z", status.NextAttemptAt)
 	assert.Equal(t, "payment_required", status.LastError)
 	assert.Equal(t, "2026-12-31T11:59:59Z", status.CreatedAt)
+}
+
+// TestUpdateListingRequestOmitsNilPointers asserts the six mutable keys
+// are pointer-only: only explicitly set fields marshal, including zero
+// values, and every nil pointer is omitted.
+func TestUpdateListingRequestOmitsNilPointers(t *testing.T) {
+	out, err := json.Marshal(wire.UpdateListingRequest{})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{}`, string(out))
+
+	desc := "new detail"
+	price := int64(0)
+	quota := int64(0)
+	req := wire.UpdateListingRequest{Description: &desc, Price: &price, Quota: &quota}
+	out, err = json.Marshal(req)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"description":"new detail","price":0,"quota":0}`, string(out))
+}
+
+// TestOwnerListingNullableFields asserts the owner read shape decodes
+// nullable billing/period/quota and pending_deliveries, while
+// UpdateListingResponse decodes the same view without those four keys.
+func TestOwnerListingNullableFields(t *testing.T) {
+	payload := `{
+		"listing_id":"01HZYLISTING2",
+		"provider_party_id":"01HZXPROVIDER",
+		"name":"qc-webhook-acme-1",
+		"price":0,
+		"currency":"IDR",
+		"state":"active",
+		"invocation":"webhook",
+		"price_scope":"user",
+		"metering":"provider",
+		"mode":"async",
+		"billing":null,
+		"period":null,
+		"quota":null,
+		"pending_deliveries":3
+	}`
+	var owner wire.OwnerListing
+	require.NoError(t, json.Unmarshal([]byte(payload), &owner))
+	assert.Equal(t, "01HZYLISTING2", owner.ListingID)
+	assert.Equal(t, "async", owner.Mode)
+	assert.Nil(t, owner.Billing)
+	assert.Nil(t, owner.Period)
+	assert.Nil(t, owner.Quota)
+	assert.Equal(t, 3, owner.PendingDeliveries)
+
+	out, err := json.Marshal(owner)
+	require.NoError(t, err)
+	var fields map[string]any
+	require.NoError(t, json.Unmarshal(out, &fields))
+	for _, key := range []string{"billing", "period", "quota"} {
+		require.Contains(t, fields, key)
+		assert.Nil(t, fields[key], "%s must marshal JSON null when unset", key)
+	}
+
+	var update wire.UpdateListingResponse
+	require.NoError(t, json.Unmarshal([]byte(payload), &update))
+	assert.Equal(t, "01HZYLISTING2", update.ListingID)
+	assert.Equal(t, "async", update.Mode)
+	updOut, err := json.Marshal(update)
+	require.NoError(t, err)
+	var updFields map[string]any
+	require.NoError(t, json.Unmarshal(updOut, &updFields))
+	for _, key := range []string{"billing", "period", "quota", "pending_deliveries"} {
+		assert.NotContains(t, updFields, key)
+	}
 }

@@ -117,7 +117,19 @@ if $RUN_SECRET; then
       exit 1
     fi
   else
-    if git diff "origin/${BASE_BRANCH:-master}...HEAD" -- '*.go' | grep -inE "$secret_re"; then
+    # Fail closed: the full-scope scan diffs against a base ref that CI
+    # checkouts do not always have (a PR checkout is a shallow single merge
+    # ref with no origin/<base>). An unresolvable ref must abort the gate, not
+    # silently scan nothing.
+    base="${QC_BASE_REF:-origin/${BASE_BRANCH:-master}}"
+    if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null; then
+      echo "==> secrets: base ref '${base}' not resolvable" >&2
+      exit 1
+    fi
+    # Capture the diff first: a git failure then propagates under set -e
+    # instead of being masked by grep's exit status.
+    secret_diff=$(git diff "${base}...HEAD" -- '*.go')
+    if printf '%s\n' "$secret_diff" | grep -inE "$secret_re"; then
       echo "Potential secret"
       exit 1
     fi

@@ -69,13 +69,22 @@ type Env struct {
 	// replacement, and the signed party routes sign with it. Bootstrap
 	// leaves it unset.
 	Priv ed25519.PrivateKey
-	// ListingID is the free listing the listings case creates and the
-	// payment-paid case purchases. Empty until the listings step runs.
+	// ListingID is the async free listing the listings case creates
+	// and the payment-paid case purchases. Empty until the listings
+	// step runs.
 	ListingID string
-	// ListingService is the created listing's service name — the
+	// ListingService is the async listing's service name — the
 	// marketplace title the webhooks step enqueues against. Empty
 	// until the listings step runs.
 	ListingService string
+	// SyncListingID is the sync free listing the listings case creates
+	// for synchronous webhook delivery. Empty until the listings step
+	// runs.
+	SyncListingID string
+	// SyncListingService is the sync listing's service name — the
+	// marketplace title synchronous webhook calls resolve against.
+	// Empty until the listings step runs.
+	SyncListingService string
 	// Callback is the plain-HTTP result receiver; the result-callback
 	// case passes only after at least one inbound delivery is recorded.
 	Callback *CallbackReceiver
@@ -185,7 +194,8 @@ func (e *Env) revokeParty(ctx context.Context, name string) error {
 // gateway health, admin bootstrap (login → create party → issue
 // enrollment token), then enrollment, rotation, JWKS, identities,
 // approvals, listings, the free-listing payment reaching PAID,
-// webhooks, and the result callback.
+// webhooks, the async and sync mode-aware invokes, and the result
+// callback.
 var QCChainNames = []string{
 	"health",
 	"bootstrap",
@@ -197,13 +207,16 @@ var QCChainNames = []string{
 	"listings",
 	"payment-paid",
 	"webhooks",
+	"invoke-async",
+	"invoke-sync",
 	"result-callback",
 }
 
 // NegativeNames is the SDK-CONF-002 negative case list in registry
 // order: wrong signing key, replayed enrollment token, wrong typ,
 // body_sha256 mismatch, expired token, unknown kid after one refetch,
-// idempotency replay (byte-identical response), missing capability
+// idempotency replay (byte-identical response), mode mismatch (the
+// deprecated Sync alias denied on the async listing), missing capability
 // (capability_denied) after the webhook:invoke revoke, and revoked
 // party after the admin party revoke. The three terminal cases run
 // last in that order: the replay still needs the granted capability,
@@ -216,6 +229,7 @@ var NegativeNames = []string{
 	"expired-token",
 	"unknown-kid",
 	"idempotency-replay",
+	"mode-mismatch",
 	"capability-denied",
 	"revoked-party",
 }
@@ -233,13 +247,16 @@ func positiveCases() []Case {
 		{Name: "listings", Kind: KindPositive, Run: runListings},
 		{Name: "payment-paid", Kind: KindPositive, Run: runPaymentPaid},
 		{Name: "webhooks", Kind: KindPositive, Run: runWebhooks},
+		{Name: "invoke-async", Kind: KindPositive, Run: runInvokeAsync},
+		{Name: "invoke-sync", Kind: KindPositive, Run: runInvokeSync},
 		{Name: "result-callback", Kind: KindPositive, Run: runResultCallback},
 	}
 }
 
 // negativeCases builds the ordered SDK-CONF-002 deny cases: every
 // NegativeNames entry paired with its run function, ending in the
-// idempotency replay and the two admin-revoke observations.
+// idempotency replay, the mode-mismatch observation, and the two
+// admin-revoke observations.
 func negativeCases() []Case {
 	return []Case{
 		{Name: "wrong-signing-key", Kind: KindNegative, Run: negativeWrongSigningKey},
@@ -249,6 +266,7 @@ func negativeCases() []Case {
 		{Name: "expired-token", Kind: KindNegative, Run: negativeExpiredToken},
 		{Name: "unknown-kid", Kind: KindNegative, Run: negativeUnknownKid},
 		{Name: "idempotency-replay", Kind: KindNegative, Run: negativeIdempotencyReplay},
+		{Name: "mode-mismatch", Kind: KindNegative, Run: negativeModeMismatch},
 		{Name: "capability-denied", Kind: KindNegative, Run: negativeCapabilityDenied},
 		{Name: "revoked-party", Kind: KindNegative, Run: negativeRevokedParty},
 	}

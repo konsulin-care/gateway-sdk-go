@@ -170,7 +170,7 @@ var tokenKinds = []TokenKind{
 		Typ:         TypDelivery,
 		Signer:      SignerGateway,
 		Claims:      []string{"iss", "aud", "sub", "purpose", "webhook_id", "body_sha256", "iat", "exp"},
-		Conditional: []string{"user_ref", "payment_id"},
+		Conditional: []string{"user_ref", "payment_id", "mode"},
 		Verifier:    "recipient endpoint",
 	},
 	{

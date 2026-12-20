@@ -131,7 +131,7 @@ func TestTokenKindTable(t *testing.T) {
 			Typ:         "ks-delivery+jwt",
 			Signer:      wire.SignerGateway,
 			Claims:      []string{"iss", "aud", "sub", "purpose", "webhook_id", "body_sha256", "iat", "exp"},
-			Conditional: []string{"user_ref", "payment_id"},
+			Conditional: []string{"user_ref", "payment_id", "mode"},
 			Verifier:    "recipient endpoint",
 		},
 		{
@@ -172,15 +172,16 @@ func TestKindForTyp(t *testing.T) {
 }
 
 // TestTokenKindConditionalSplit asserts the required/conditional split:
-// user_ref and payment_id are conditional on ks-delivery+jwt and never
-// appear among required Claims; rows without conditional claims carry
-// none.
+// user_ref, payment_id, and mode are conditional on ks-delivery+jwt and
+// never appear among required Claims; rows without conditional claims
+// carry none.
 func TestTokenKindConditionalSplit(t *testing.T) {
 	row, ok := wire.KindForTyp("ks-delivery+jwt")
 	require.True(t, ok)
-	assert.Equal(t, []string{"user_ref", "payment_id"}, row.Conditional)
+	assert.Equal(t, []string{"user_ref", "payment_id", "mode"}, row.Conditional)
 	assert.NotContains(t, row.Claims, "user_ref")
 	assert.NotContains(t, row.Claims, "payment_id")
+	assert.NotContains(t, row.Claims, "mode")
 	assert.Equal(t,
 		[]string{"iss", "aud", "sub", "purpose", "webhook_id", "body_sha256", "iat", "exp"},
 		row.Claims)
